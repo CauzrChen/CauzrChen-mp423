@@ -1,24 +1,86 @@
-[app]
-title = mp4to3gp
-package.name = mp4to3gp
-package.domain = org.example
-version = 0.1
-source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,json
-requirements = python3,kivy,android,ffmpeg
-orientation = portrait
-fullscreen = 0
+name: Build APK
 
-android.api = 33
-android.minapi = 21
-android.ndk = 25b
-android.build_tools_version = 33.0.2
-android.skip_update = True
-android.accept_sdk_license = True
-android.archs = arm64-v8a
-android.permissions = READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,MANAGE_EXTERNAL_STORAGE
-android.allow_backup = False
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
 
-[buildozer]
-log_level = 2
-warn_on_root = 0
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool \
+            libtool-bin pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
+            cmake libffi-dev libssl-dev yasm
+          sudo apt-get install -y libtinfo5 || sudo apt-get install -y libtinfo6
+
+      - name: Install buildozer
+        run: |
+          pip install --upgrade pip setuptools wheel cython virtualenv
+          pip install buildozer
+
+      # 关键：提前准备 Buildozer 专用的 SDK 目录 + 稳定版 build-tools
+      - name: Pre-install Android SDK & build-tools (stable)
+        run: |
+          set -x
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT"
+
+          # 下载 Buildozer 同款 commandlinetools，确保 tools/bin/sdkmanager 存在
+          if [ ! -x "$SDK_ROOT/tools/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/cmdline.zip \
+              https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip
+            unzip -q /tmp/cmdline.zip -d "$SDK_ROOT"
+          fi
+
+          SDKMANAGER="$SDK_ROOT/tools/bin/sdkmanager"
+
+          # 接受许可证
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+
+          # 安装稳定版 build-tools 和 platform
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-33" \
+            "build-tools;33.0.2"
+
+          BT="$SDK_ROOT/build-tools"
+          ls -la "$BT"
+
+          # 骗过 Buildozer 的 38.0.0rc2 检查
+          ln -sfn "$BT/33.0.2" "$BT/38.0.0rc2"
+          ln -sfn "$BT/33.0.2" "$BT/38.0.0"
+
+          # 确认 aidl 可用
+          find "$BT" -name aidl -type f -ls
+          "$BT/33.0.2/aidl" --version
+
+      - name: Build APK
+        run: buildozer -v android debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mp4to3gp-apk
+          path: bin/*.apk
+          if-no-files-found: error
+          
