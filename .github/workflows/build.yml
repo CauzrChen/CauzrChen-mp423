@@ -1,67 +1,24 @@
-name: Build APK
+[app]
+title = mp4to3gp
+package.name = mp4to3gp
+package.domain = org.example
+version = 0.1
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas,json
+requirements = python3,kivy,android,ffmpeg
+orientation = portrait
+fullscreen = 0
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main, master ]
+android.api = 33
+android.minapi = 21
+android.ndk = 25b
+android.build_tools_version = 33.0.2
+android.skip_update = True
+android.accept_sdk_license = True
+android.archs = arm64-v8a
+android.permissions = READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,MANAGE_EXTERNAL_STORAGE
+android.allow_backup = False
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git zip unzip autoconf automake libtool \
-            libtool-bin pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
-            cmake libffi-dev libssl-dev yasm
-          sudo apt-get install -y libtinfo5 || sudo apt-get install -y libtinfo6
-
-      - name: Install buildozer
-        run: |
-          pip install --upgrade pip setuptools wheel cython virtualenv
-          pip install buildozer
-
-      # 关键：设置 Android SDK 环境变量，确保 sdkmanager 可用
-      - name: Setup Android SDK environment
-        run: |
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
-
-      # 关键：不要使用缓存，避免旧的、损坏的 SDK 状态干扰
-      # 如果确实需要加速，可以保留但务必更换 key，这里为了彻底解决问题先禁用
-      # - name: Cache buildozer
-      #   uses: actions/cache@v4
-      #   with:
-      #     path: |
-      #       ~/.buildozer
-      #       .buildozer
-      #     key: buildozer-${{ runner.os }}-v6-${{ hashFiles('buildozer.spec') }}
-
-      - name: Build APK
-        run: buildozer -v android debug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: mp4to3gp-apk
-          path: bin/*.apk
-          if-no-files-found: error
+[buildozer]
+log_level = 2
+warn_on_root = 0
