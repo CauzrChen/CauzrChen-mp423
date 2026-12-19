@@ -38,43 +38,23 @@ jobs:
           pip install --upgrade pip setuptools wheel cython virtualenv
           pip install buildozer
 
-      - name: Write buildozer.spec
+      # 关键：设置 Android SDK 环境变量，确保 sdkmanager 可用
+      - name: Setup Android SDK environment
         run: |
-          cat > buildozer.spec << 'EOF'
-          [app]
-          title = mp4to3gp
-          package.name = mp4to3gp
-          package.domain = org.example
-          version = 0.1
-          source.dir = .
-          source.include_exts = py,png,jpg,kv,atlas,json
-          requirements = python3,kivy,android,ffmpeg
-          orientation = portrait
-          fullscreen = 0
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
 
-          android.api = 33
-          android.minapi = 21
-          android.ndk = 25b
-          android.build_tools_version = 35.0.0
-          android.accept_sdk_license = True
-          android.archs = arm64-v8a
-          android.permissions = READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,MANAGE_EXTERNAL_STORAGE
-          android.allow_backup = False
-
-          [buildozer]
-          log_level = 2
-          warn_on_root = 0
-          EOF
-
-      - name: Cache buildozer
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.buildozer
-            .buildozer
-          key: buildozer-${{ runner.os }}-v5-${{ hashFiles('buildozer.spec') }}
-          restore-keys: |
-            buildozer-${{ runner.os }}-v5-
+      # 关键：不要使用缓存，避免旧的、损坏的 SDK 状态干扰
+      # 如果确实需要加速，可以保留但务必更换 key，这里为了彻底解决问题先禁用
+      # - name: Cache buildozer
+      #   uses: actions/cache@v4
+      #   with:
+      #     path: |
+      #       ~/.buildozer
+      #       .buildozer
+      #     key: buildozer-${{ runner.os }}-v6-${{ hashFiles('buildozer.spec') }}
 
       - name: Build APK
         run: buildozer -v android debug
