@@ -8,6 +8,8 @@ source.include_exts = py,png,jpg,kv,atlas,json
 requirements = python3,kivy,android,ffmpeg
 orientation = portrait
 fullscreen = 0
+android.build_tools = 35.0.0
+android.skip_update = True
 
 [buildozer]
 log_level = 2
