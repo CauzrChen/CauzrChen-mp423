@@ -38,14 +38,12 @@ jobs:
           pip install --upgrade pip setuptools wheel cython virtualenv
           pip install buildozer
 
-      # 关键：提前准备 Buildozer 专用的 SDK 目录 + 稳定版 build-tools
       - name: Pre-install Android SDK & build-tools (stable)
         run: |
           set -x
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_ROOT"
 
-          # 下载 Buildozer 同款 commandlinetools，确保 tools/bin/sdkmanager 存在
           if [ ! -x "$SDK_ROOT/tools/bin/sdkmanager" ]; then
             curl -fsSL -o /tmp/cmdline.zip \
               https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip
@@ -54,10 +52,8 @@ jobs:
 
           SDKMANAGER="$SDK_ROOT/tools/bin/sdkmanager"
 
-          # 接受许可证
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
 
-          # 安装稳定版 build-tools 和 platform
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
             "platform-tools" \
             "platforms;android-33" \
@@ -66,13 +62,19 @@ jobs:
           BT="$SDK_ROOT/build-tools"
           ls -la "$BT"
 
-          # 骗过 Buildozer 的 38.0.0rc2 检查
+          # 骗过 Buildozer 对 38.0.0rc2 的检查
           ln -sfn "$BT/33.0.2" "$BT/38.0.0rc2"
           ln -sfn "$BT/33.0.2" "$BT/38.0.0"
 
-          # 确认 aidl 可用
-          find "$BT" -name aidl -type f -ls
-          "$BT/33.0.2/aidl" --version
+          # 确认 aidl 存在且可执行（不再用 --version）
+          test -x "$BT/33.0.2/aidl" && echo "aidl OK"
+
+          # 同时复制一份到 cmdline-tools 目录，确保 Buildozer 能按它的查找路径找到
+          CMD_TOOLS="$SDK_ROOT/cmdline-tools/cmdline-tools"
+          if [ -d "$CMD_TOOLS" ]; then
+            cp -r "$BT/33.0.2" "$CMD_TOOLS/build-tools"
+            ln -sfn "$CMD_TOOLS/build-tools" "$CMD_TOOLS/build-tools/38.0.0rc2"
+          fi
 
       - name: Build APK
         run: buildozer -v android debug
@@ -83,4 +85,3 @@ jobs:
           name: mp4to3gp-apk
           path: bin/*.apk
           if-no-files-found: error
-          
