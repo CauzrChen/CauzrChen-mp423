@@ -38,26 +38,7 @@ jobs:
           pip install --upgrade pip setuptools wheel cython virtualenv
           pip install buildozer
 
-      # 核心修复：设置环境变量，让 sdkmanager 可用
-      - name: Setup Android SDK
-        run: |
-          # 使用 GitHub Actions 官方 action 来设置 Android 环境
-          # 这会自动配置 ANDROID_HOME 和 PATH
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          # 将 sdkmanager 所在目录加入 PATH
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
-
-      # 主动安装所需的 SDK 组件
-      - name: Pre-install Android SDK components
-        run: |
-          # 接受所有许可
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          # 安装 build-tools 和 platform
-          sdkmanager "build-tools;35.0.0" "platform-tools" "platforms;android-33"
-
-      - name: Write corrected buildozer.spec
+      - name: Write buildozer.spec
         run: |
           cat > buildozer.spec << 'EOF'
           [app]
@@ -71,13 +52,10 @@ jobs:
           orientation = portrait
           fullscreen = 0
 
-          # Buildozer 将使用系统环境变量中的 ANDROID_HOME
           android.api = 33
           android.minapi = 21
           android.ndk = 25b
           android.build_tools_version = 35.0.0
-          # 因为我们已经手动安装了 SDK 组件，所以让 Buildozer 跳过自动更新
-          android.skip_update = True
           android.accept_sdk_license = True
           android.archs = arm64-v8a
           android.permissions = READ_EXTERNAL_STORAGE,WRITE_EXTERNAL_STORAGE,MANAGE_EXTERNAL_STORAGE
@@ -94,9 +72,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-v4-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-${{ runner.os }}-v5-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-${{ runner.os }}-v4-
+            buildozer-${{ runner.os }}-v5-
 
       - name: Build APK
         run: buildozer -v android debug
