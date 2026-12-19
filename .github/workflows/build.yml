@@ -55,7 +55,8 @@ jobs:
           android.api = 33
           android.minapi = 21
           android.ndk = 25b
-          android.build_tools = 35.0.0
+          # 正确的配置项名称是 build_tools_version
+          android.build_tools_version = 35.0.0
           android.skip_update = True
           android.accept_sdk_license = True
           android.archs = arm64-v8a
@@ -67,15 +68,28 @@ jobs:
           warn_on_root = 0
           EOF
 
+      - name: Pre-install Android SDK components
+        run: |
+          # 使用 sdkmanager 将所需组件安装到 Buildozer 期望的目录
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT"
+          # 接受许可证
+          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          # 安装 build-tools、platform-tools 和 platform
+          sdkmanager --sdk_root="$SDK_ROOT" \
+            "build-tools;35.0.0" \
+            "platform-tools" \
+            "platforms;android-33"
+
       - name: Cache buildozer
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-v2-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-${{ runner.os }}-v3-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-${{ runner.os }}-v2-
+            buildozer-${{ runner.os }}-v3-
 
       - name: Build APK
         run: buildozer -v android debug
